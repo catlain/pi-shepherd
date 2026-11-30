@@ -20,7 +20,7 @@
 				"flags": ""
 			}
 		],
-		"reason": "编辑了 Python 文件，必须：1) 运行 ruff check <file> 做格式检查；2) 验证测试——`uv run python scripts/run_test_gate.py`（单档全量；无代码改动时锁前零成本退出；fast 档已退役 retire-test-gate-fast-tier 2026-11-19，勿再引用 --fast）。宣称「全量测试通过」SHALL 有 .test-gate-state.json 凭证佐证（INV-74）。",
+		"reason": "编辑了 Python 文件，必须：1) 运行 ruff check <file> 做格式检查；2) 验证测试——按仓选命令：Quant 仓 `uv run python scripts/run_test_gate.py`（单档全量；无代码改动时锁前零成本退出；fast 档已退役 retire-test-gate-fast-tier 2026-11-19，勿再引用 --fast；宣称「全量测试通过」SHALL 有 .test-gate-state.json 凭证佐证，INV-74）；catlain 簇守卫脚本 `PYTHONDONTWRITEBYTECODE=1 uv run --no-project --python 3.14 --with pytest -- python -m pytest scripts/git-guard/tests/ -q -p no:cacheprovider`（见 AGENTS.md「自测」行）；其他项目用其仓内测试命令。",
 		"enabled": true
 	},
 	{
@@ -130,7 +130,7 @@
 			}
 		],
 		"action": "steer",
-		"reason": "📝 编辑/写入了扩展 TypeScript 代码。pi-* 包：在该包目录运行 `npm run typecheck`；`~/.pi/agent/extensions/` 下的内联扩展：在该扩展目录运行 `npx vitest run`（内联扩展目前没有 typecheck 脚本）。如果已跑过则无视。",
+		"reason": "📝 编辑/写入了扩展 TypeScript 代码。pi-* 包：在该包目录运行 `npm run typecheck`；`~/.pi/agent/extensions/` 下的内联扩展：有 `typecheck` 脚本的（mcp-lite / env-context / tool-source-index / skills-plain-text）跑 `npm run typecheck` + `npm test`；尚无该脚本的内联扩展跑 `npx vitest run`（无类型检查兜底）。如果已跑过则无视。",
 		"requireSuccess": true,
 		"subagent": false,
 		"enabled": true
@@ -528,6 +528,7 @@
 		],
 		"hook": "tool_result",
 		"reason": "commit 已执行：主仓（非 worktree）任务完成后适时 push，避免本地提交长期未同步；worktree 分支可忽略本提示，合流时机由你掌控。",
-		"tool": "bash"
+		"tool": "bash",
+		"enabled": false
 	}
 ]
