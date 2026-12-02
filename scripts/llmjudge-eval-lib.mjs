@@ -96,3 +96,15 @@ export function resolveEvalModel(explicit, settingsTop, shepherdSection) {
 	}
 	return undefined;
 }
+
+/**
+ * 限流形态判定（2026-12-02 批 5b 实证）：供应商限流返回空 200 体 → eval 逐 case 记为
+ * PARSE_FAIL 且 raw=""，一轮 12~16 case 仅耗数秒；这与「非空但不可解析」的 prompt 失败
+ * 性质不同，须判无效重跑而非记入矩阵。调用方（llmjudge-eval.mjs）据此退出码 2。
+ * @param {Array<{ok: boolean, verdict: string, raw: string}>} results
+ */
+export function detectThrottledRun(results) {
+	const fails = results.filter((r) => !r.ok).length;
+	const emptyFails = results.filter((r) => !r.ok && r.verdict === "PARSE_FAIL" && r.raw === "").length;
+	return { throttled: fails > 0 && emptyFails === fails, emptyFails, fails };
+}

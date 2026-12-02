@@ -25,3 +25,8 @@ export declare function resolveEvalModel(
 	settingsTop: Record<string, unknown> | undefined | null,
 	shepherdSection: Record<string, unknown> | undefined | null,
 ): string | undefined;
+export declare function detectThrottledRun(results: Array<{ ok: boolean; verdict: string; raw: string }>): {
+	throttled: boolean;
+	emptyFails: number;
+	fails: number;
+};
