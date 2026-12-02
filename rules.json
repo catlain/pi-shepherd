@@ -530,5 +530,14 @@
 		"reason": "commit 已执行：主仓（非 worktree）任务完成后适时 push，避免本地提交长期未同步；worktree 分支可忽略本提示，合流时机由你掌控。",
 		"tool": "bash",
 		"enabled": false
+	},
+	{
+		"comment": "[memory] 禁止 edit/write 直写记忆文件（观察期停用，启用需 ADR）",
+		"hook": "tool_call",
+		"tool": "edit|write",
+		"pattern": "\\.pi[/\\\\](?:agent[/\\\\])?memory[/\\\\][^/\\\\]+\\.md$",
+		"action": "block",
+		"reason": "⛔ 禁止用 edit/write 直接写记忆文件（L1 ~/.pi/agent/memory/*.md 与 L2 <project>/.pi/memory/*.md，含 MEMORY.md 索引）。直写会绕过 pi-memory 写入校验：文件名 topic--kw1..kw5.md 格式、关键词≤5 且与首行一致、路由 facet 前缀（ADR-045）、单文件≤200 行、重复合并检测、MEMORY.md 索引同步。合法路径（四工具）：memory_update 新建/整体覆盖+索引同步；memory_edit 片段精确替换；memory_delete 删除+索引清理；memory_rename 改名+全库硬编码引用探测+索引同步。索引不对用 memory_index 触发 rebuildIndex 重建，勿手改。【观察期】本规则 enabled=false 登记（change memory-write-guard）；启用须经 ADR 决策，前置条件=探针矩阵通过（正例拦截/负例放行）+ 误伤观察期结论。",
+		"enabled": false
 	}
 ]
