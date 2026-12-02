@@ -54,7 +54,7 @@ async function main() {
 			const result = await compat.completeSimple(
 				model,
 				{ systemPrompt: SYSTEM, messages: [{ role: "user", content: user }] },
-				{ apiKey, signal: ac.signal },
+				{ apiKey, signal: ac.signal, temperature: 0.1 }, // 对齐线上 judge.ts judgeTemperature=0.1（否则走服务端默认，矩阵比线上热）
 			);
 			clearTimeout(timer);
 			raw = (result.content ?? []).filter((b) => b.type === "text").map((b) => b.text).join("");
