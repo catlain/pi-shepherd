@@ -16,6 +16,9 @@
 			"@pi-atelier/shepherd": [
 				"./shepherd/index.ts"
 			],
+			"@earendil-works/pi-ai": [
+				"../_sdk-link/node_modules/@earendil-works/pi-ai/dist/index.d.ts"
+			],
 			"@earendil-works/pi-ai/compat": [
 				"../_sdk-link/node_modules/@earendil-works/pi-ai/dist/compat.d.ts"
 			]
