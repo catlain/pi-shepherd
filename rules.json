@@ -537,7 +537,7 @@
 		"tool": "edit|write",
 		"pattern": "\\.pi[/\\\\](?:agent[/\\\\])?memory[/\\\\][^/\\\\]+\\.md$",
 		"action": "block",
-		"reason": "⛔ 禁止用 edit/write 直接写记忆文件（L1 ~/.pi/agent/memory/*.md 与 L2 <project>/.pi/memory/*.md，含 MEMORY.md 索引）。直写会绕过 pi-memory 写入校验：文件名 topic--kw1..kw5.md 格式、关键词≤5 且与首行一致、路由 facet 前缀（ADR-045）、单文件≤200 行、重复合并检测、MEMORY.md 索引同步。合法路径（四工具）：memory_update 新建/整体覆盖+索引同步；memory_edit 片段精确替换；memory_delete 删除+索引清理；memory_rename 改名+全库硬编码引用探测+索引同步。索引不对用 memory_index 触发 rebuildIndex 重建，勿手改。【观察期】本规则 enabled=false 登记（change memory-write-guard）；启用须经 ADR 决策，前置条件=探针矩阵通过（正例拦截/负例放行）+ 误伤观察期结论。",
+		"reason": "⛔ 禁止用 edit/write 直接写记忆文件（L1 ~/.pi/agent/memory/*.md 与 L2 <project>/.pi/memory/*.md，含 L2 索引 <project>/.pi/memory/MEMORY.md；L1 索引 ~/.pi/agent/MEMORY.md 在 agent 根、不在本模式覆盖内）。直写会绕过 pi-memory 写入校验：文件名 topic--kw1..kw5.md 格式、关键词≤5 且与首行一致、路由 facet 前缀（ADR-0045）、单文件≤200 行、重复合并检测、MEMORY.md 索引同步。合法路径（四工具）：memory_update 新建/整体覆盖+索引同步；memory_edit 片段精确替换；memory_delete 删除+索引清理；memory_rename 改名+全库硬编码引用探测+索引同步。索引不对用 memory_index 触发 rebuildIndex 重建，勿手改。【观察期】本规则 enabled=false 登记（change memory-write-guard，已归档）；启用条件登记于 ADR-0085（guard-rules-disabled-adr-gated）：探针矩阵通过（正例拦截/负例放行）+ 误伤观察期结论。",
 		"enabled": false
 	}
 ]
