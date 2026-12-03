@@ -2,7 +2,8 @@
  * worktree-check.test.ts — 合并 & 未合并分支场景
  */
 
-import { mkdirSync, rmSync } from "node:fs";
+import { mkdirSync, mkdtempSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
 import { join } from "node:path";
 import {
 	afterAll,
@@ -26,25 +27,23 @@ vi.mock("../shepherd/rules.js", () => ({
 
 import { checkWorktrees } from "../shepherd/worktree-check";
 
-// 创建临时 worktree 目录使 existsSync 返回 true
-const TEST_WT = join(process.cwd(), ".worktrees", "feature-x");
+// checkWorktrees 内部以 process.cwd() 定位 .worktrees（worktree-check.ts），
+// 在真实 cwd 下建/删目录会污染工作区 → beforeAll chdir 到独立临时目录。
+// vitest pool: "forks" 下每文件独立进程，chdir 不跨文件。
+const tmpRoot = mkdtempSync(join(tmpdir(), "shepherd-wtchk-"));
+const TEST_WT = join(tmpRoot, ".worktrees", "feature-x");
+let origCwd: string;
 
 describe("checkWorktrees", () => {
 	beforeAll(() => {
-		try {
-			mkdirSync(join(process.cwd(), ".worktrees"), { recursive: true });
-		} catch {}
-		try {
-			mkdirSync(TEST_WT, { recursive: true });
-		} catch {}
+		origCwd = process.cwd();
+		process.chdir(tmpRoot);
+		mkdirSync(join(tmpRoot, ".worktrees"), { recursive: true });
+		mkdirSync(TEST_WT, { recursive: true });
 	});
 	afterAll(() => {
-		try {
-			rmSync(join(process.cwd(), ".worktrees"), {
-				recursive: true,
-				force: true,
-			});
-		} catch {}
+		if (origCwd) process.chdir(origCwd);
+		rmSync(tmpRoot, { recursive: true, force: true });
 	});
 	beforeEach(() => {
 		vi.clearAllMocks();

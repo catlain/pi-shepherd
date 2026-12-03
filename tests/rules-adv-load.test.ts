@@ -3,6 +3,7 @@
  */
 
 import * as fs from "node:fs";
+import * as os from "node:os";
 import * as path from "node:path";
 import {
 	CODE_EXT_RE,
@@ -15,11 +16,26 @@ import {
 import { afterAll, afterEach, beforeAll, describe, expect, it } from "vitest";
 import type { ToolEvent } from "@pi-atelier/shepherd";
 
-const tmpDir = path.join(process.cwd(), ".pi", "extensions");
+// 项目级规则路径由被测源码内部以 process.cwd() 解析（rules.ts loadRules），
+// 用真实 cwd 会写/删工作区 .pi/ → beforeAll chdir 到独立临时目录。
+// vitest pool: "forks" 下每文件独立进程，chdir 不跨文件。
+const tmpRoot = fs.mkdtempSync(path.join(os.tmpdir(), "shepherd-advload-"));
+const tmpDir = path.join(tmpRoot, ".pi", "extensions");
+let origCwd: string;
+
+beforeAll(() => {
+	origCwd = process.cwd();
+	process.chdir(tmpRoot);
+});
+
+afterAll(() => {
+	if (origCwd) process.chdir(origCwd);
+	fs.rmSync(tmpRoot, { recursive: true, force: true });
+});
 
 function rmTmp() {
 	try {
-		fs.rmSync(path.join(process.cwd(), ".pi"), {
+		fs.rmSync(path.join(tmpRoot, ".pi"), {
 			recursive: true,
 			force: true,
 		});
