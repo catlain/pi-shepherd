@@ -532,12 +532,12 @@
 		"enabled": false
 	},
 	{
-		"comment": "[memory] 禁止 edit/write 直写记忆文件（观察期停用，启用需 ADR）",
+		"comment": "[memory] 禁止 edit/write 直写记忆文件（已启用，ADR-0090）",
 		"hook": "tool_call",
 		"tool": "edit|write",
 		"pattern": "\\.pi[/\\\\](?:agent[/\\\\])?memory[/\\\\][^/\\\\]+\\.md$",
 		"action": "block",
-		"reason": "⛔ 禁止用 edit/write 直接写记忆文件（L1 ~/.pi/agent/memory/*.md 与 L2 <project>/.pi/memory/*.md，含 L2 索引 <project>/.pi/memory/MEMORY.md；L1 索引 ~/.pi/agent/MEMORY.md 在 agent 根、不在本模式覆盖内）。直写会绕过 pi-memory 写入校验：文件名 topic--kw1..kw5.md 格式、关键词≤5 且与首行一致、路由 facet 前缀（ADR-0045）、单文件≤200 行、重复合并检测、MEMORY.md 索引同步。合法路径（四工具）：memory_update 新建/整体覆盖+索引同步；memory_edit 片段精确替换；memory_delete 删除+索引清理；memory_rename 改名+全库硬编码引用探测+索引同步。索引不对用 memory_index 触发 rebuildIndex 重建，勿手改。【观察期】本规则 enabled=false 登记（change memory-write-guard，已归档）；启用条件登记于 ADR-0085（guard-rules-disabled-adr-gated）：探针矩阵通过（正例拦截/负例放行）+ 误伤观察期结论。",
-		"enabled": false
+		"reason": "⛔ 禁止用 edit/write 直接写记忆文件（L1 ~/.pi/agent/memory/*.md 与 L2 <project>/.pi/memory/*.md，含 L2 索引 <project>/.pi/memory/MEMORY.md；L1 索引 ~/.pi/agent/MEMORY.md 在 agent 根、不在本模式覆盖内）。直写会绕过 pi-memory 写入校验：文件名 topic--kw1..kw5.md 格式、关键词≤5 且与首行一致、路由 facet 前缀（ADR-0045）、单文件≤200 行、重复合并检测、MEMORY.md 索引同步。合法路径（四工具）：memory_update 新建/整体覆盖+索引同步；memory_edit 片段精确替换；memory_delete 删除+索引清理；memory_rename 改名+全库硬编码引用探测+索引同步。索引不对用 memory_index 触发 rebuildIndex 重建，勿手改。【已启用】本规则经 ADR-0090 启用（门控条件见 ADR-0085：登记日探针矩阵 5/5 + 误伤观察期结论；change shepherd-memory-direct-write-enable）。确认误伤时用 shepherd_rules 工具临时置 enabled:false 并回报，勿绕过。",
+		"enabled": true
 	}
 ]
