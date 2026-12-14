@@ -244,7 +244,7 @@
 				"pattern": "package\\.json$"
 			}
 		],
-		"reason": "📦 编辑了 package.json 依赖字段。请对照 DEPENDENCY-GUIDE.md 检查合规性：① pi SDK 必须放 peerDependencies + optionalDependencies，禁止放 dependencies/devDependencies；② shared-utils 运行时引用放 dependencies（开发放 devDependencies）；③ 检查 files 白名单是否存在；④ 添加新依赖后运行 scan-deps.sh 验证无嵌套/版本冲突。",
+		"reason": "📦 编辑了 package.json 依赖字段。请对照 DEPENDENCY-GUIDE.md 检查合规性：① pi 宿主包（@earendil-works/pi-coding-agent、pi-ai、pi-tui、pi-agent-core、typebox）只放 peerDependencies 且范围用 \"*\"（pi 1.10 文档），禁止放 dependencies/devDependencies/optionalDependencies——optionalDependencies 是 npm 自动实体化旧版 SDK 副本的源头；岛根目录建 .npmrc 含 legacy-peer-deps=true 防复发；② shared-utils 运行时引用放 dependencies（开发放 devDependencies）；③ 检查 files 白名单是否存在；④ 添加新依赖后运行 scripts/scan-deps.sh（7 项检查：宿主包放置与 peer 范围、shared-utils 位置、嵌套 node_modules、版本一致性、files 白名单、宿主包物理副本、tsconfig paths），基线 0 错误，出现 ❌ 先处理再提交。",
 		"enabled": true
 	},
 	{
