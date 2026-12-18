@@ -126,7 +126,14 @@ export function makeMsgEndRules(
 export const mockUiNotify = vi.fn();
 
 export function makeCtx() {
-	return { ui: { notify: mockUiNotify } };
+	return {
+		ui: { notify: mockUiNotify },
+		sessionManager: {
+			// 会话记录激活源（smart-compact-summary-boundaries §3）：默认空分支，
+			// 供数由各测试用例 mockReturnValue 定制
+			getBranch: vi.fn((): Array<Record<string, unknown>> => []),
+		},
+	};
 }
 
 export async function fireMessageEnd(

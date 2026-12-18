@@ -1,7 +1,7 @@
 /**
  * context-restore 无状态管线测试 — filterContextDocs 适配层 + isContextDocPath
- * 谓词 + buildRestoreDecision 预算决策。激活源为 session_compact 事件 payload
- * 的 readFiles（宿主语义），本文件只测纯函数层。
+ * 谓词 + buildRestoreDecision 预算决策。激活源为会话记录（collectContextDocReads
+ * 从 pi.sessionManager.getBranch() 提取的 read 成功调用），本文件只测纯函数层。
  */
 
 import { mkdirSync, mkdtempSync, writeFileSync } from "node:fs";

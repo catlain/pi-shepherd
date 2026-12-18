@@ -17,6 +17,7 @@ import { pushWarning } from "./ephemeral";
 import { logRestore } from "./restore-log";
 import {
 	buildRestoreDecision,
+	collectContextDocReads,
 	filterContextDocs,
 	type ContextRestoreConfig,
 } from "./context-restore";
@@ -46,22 +47,18 @@ export function registerSessionCompact(
 	rulesOptions?: LoadRulesOptions,
 	contextRestore?: ContextRestoreConfig,
 ): void {
-	pi.on("session_compact", async (event) => {
+	pi.on("session_compact", async (event, ctx) => {
 		// 审计：handler 入口行——区分「事件未到达」与「分支提前返回」
 		// （无此行时旧代码进程/未注册 handler 无法与空集静默区分）
 		logRestore(`entry reason=${(event as { reason?: string }).reason ?? "?"}`);
 		// ── 恢复注入（先于提醒，联动决策依赖注入结果）──
-		// 激活源：宿主 compactionEntry.details.readFiles（= 上次压缩继承 ∪
-		// 本次挥发窗口的 read，跨 resume/fork 连续）——无自有状态
-		const ev = event as {
-			compactionEntry?: { details?: { readFiles?: unknown } };
-		};
-		const readFiles = ev.compactionEntry?.details?.readFiles;
+		// 激活源：会话记录真源（ctx.sessionManager.getBranch() 当前分支全部
+		// 条目）中 read 工具的成功调用——跨 resume/fork 连续，无自有状态
 		const restoredDocs = performContextRestore(
 			pi,
 			event.reason,
 			contextRestore,
-			readFiles,
+			collectContextDocReads(ctx.sessionManager.getBranch()),
 		);
 
 		const rules = loadRules(rulesDir, rulesOptions).filter(
@@ -111,8 +108,8 @@ export function registerSessionCompact(
  * 恢复注入执行体：返回成功注入的技能数。
  *
  * - contextRestore 未启用 / 子代理 → 0（维持原提醒行为）
- * - 候选清单（readFiles 谓词过滤后）空 → 0 + 日志 empty 行（区分“没得
- *   恢复”与“恢复失败”）
+ * - 候选清单（会话记录 read 调用谓词过滤后）空 → 0 + 日志 empty 行（区分
+ *   “没得恢复”与“恢复失败”）
  * - 注入成功 ≥1 → sendMessage 持久条目（no-trigger 分支）+ 日志 ok 行
  * - skipped（截断/读盘失败）→ 无条件 pushWarning 点名 + 日志 skipped 行
  */

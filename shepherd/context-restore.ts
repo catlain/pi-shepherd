@@ -2,11 +2,12 @@
  * 上下文文档恢复注入（context-restore）
  *
  * 压缩把消息历史摘要化后，read 过的上下文文档正文随之挥发。本模块
- * 承担激活源适配与决策两职，回补范围 = 保护文档清单（与 aging 豁免
+ * 承担激活源提取与决策两职，回补范围 = 保护文档清单（与 aging 豁免
  * 单一事实源一致，见 @pi-atelier/shared-utils protected-docs）：
- *   1. 激活源：session_compact 事件 payload 的
- *      compactionEntry.details.readFiles（宿主语义 = 上次压缩 readFiles
- *      继承 ∪ 本次挥发窗口内全部 read 调用）→ 谓词过滤为候选清单
+ *   1. 激活源：会话记录真源——ctx.sessionManager.getBranch() 当前分支
+ *      全部条目（含历次 compaction entry 之前的）中 read 工具的成功
+ *      调用（跨消息配对 toolResult，读取报错/配不到结果不计入）→
+ *      谓词过滤为候选清单
  *   2. 注入决策：读盘取正文 → maxTokens 预算截断（最近激活优先）→
  *      产出注入正文与未恢复名单
  *
@@ -14,14 +15,15 @@
  * + docs/agent/ 架构宪法文档（ADR/INVARIANTS/Design Note）。proposal/tasks/
  * specs 增量/主规格不回补——旧快照留在上下文是负资产，挥发逼着重读拿实况。
  *
- * 无自有状态：不挂 tool_execution_start、不做实时记录——resume / reload
- * / fork 等进程边界天然免疫（jsonl 连续统计，宿主维护激活真源）。
+ * 无自有状态：会话记录即激活真源（jsonl 连续统计）——resume / reload
+ * / fork 等进程边界天然免疫。
  *
  * 注入调用（sendMessage）与提醒联动在 compaction.ts 的 session_compact
  * 回调里完成（职责分离：本模块纯函数，副作用集中在回调）。
  */
 
 import { readFileSync } from "node:fs";
+import type { SessionEntry } from "@earendil-works/pi-coding-agent";
 import {
 	isConstitutionalDocPath as isContextDocPath,
 	estimateTokens,
@@ -45,10 +47,64 @@ export const DEFAULT_CONTEXT_RESTORE: ContextRestoreConfig = {
 export { isContextDocPath };
 
 /**
- * 激活源适配：readFiles（宿主 compactionEntry.details.readFiles）→
- * 受保护文档候选清单。
- * 数组序即激活序（宿主：继承段在前、本次窗口 read 按消息序追加，尾部
- * = 最近激活）；Set 保序去重（防御继承与窗口重叠）。
+ * 激活源提取：会话记录（ctx.sessionManager.getBranch() 当前分支全部
+ * 条目，含历次 compaction entry 之前的）→ read 工具成功调用的路径清单。
+ *
+ * 形态契约（对齐会话实录）:
+ * - read 调用在 assistant 消息 content[] 的 toolCall 块上（键 id / name /
+ *   arguments，arguments 恒为对象，参数路径键 path）；arguments 非对象、
+ *   path 非字符串或空串的畸形调用跳过不抛
+ * - 工具结果是独立 toolResult 消息（toolCallId / isError 在消息顶层，
+ *   isError 恒为布尔）；跨消息配对，读取报错与配不到结果（中止/崩溃
+ *   尾巴）的调用不计入
+ * - 按消息序去重：同路径保留最近读取位置；返回读取序清单（首条最早）
+ */
+export function collectContextDocReads(entries: readonly SessionEntry[]): string[] {
+	// 已发起待配对的 read 调用：toolCallId → path
+	const pending = new Map<string, string>();
+	// 已确认成功的路径 → 最近一次成功所在的条目序（同路径后读覆盖先读）
+	const latest = new Map<string, number>();
+	for (let i = 0; i < entries.length; i++) {
+		const entry = entries[i];
+		if (entry.type !== "message") continue;
+		const msg = entry.message as {
+			role?: unknown;
+			content?: unknown;
+			toolCallId?: unknown;
+			isError?: unknown;
+		};
+		if (msg.role === "assistant" && Array.isArray(msg.content)) {
+			for (const block of msg.content) {
+				const tc = block as {
+					type?: unknown;
+					id?: unknown;
+					name?: unknown;
+					arguments?: unknown;
+				};
+				if (tc.type !== "toolCall" || tc.name !== "read") continue;
+				if (typeof tc.id !== "string") continue;
+				if (typeof tc.arguments !== "object" || tc.arguments === null) continue;
+				const path = (tc.arguments as { path?: unknown }).path;
+				if (typeof path !== "string" || path === "") continue;
+				pending.set(tc.id, path);
+			}
+		} else if (msg.role === "toolResult" && typeof msg.toolCallId === "string") {
+			const path = pending.get(msg.toolCallId);
+			if (path === undefined) continue; // 配不到结果：中止/崩溃尾巴
+			pending.delete(msg.toolCallId);
+			if (msg.isError !== false) continue; // 读取报错不计入
+			latest.set(path, i);
+		}
+	}
+	// 读取序：按最近成功位置升序（首条最早）
+	return [...latest.entries()].sort((a, b) => a[1] - b[1]).map(([path]) => path);
+}
+
+/**
+ * 激活源适配：readFiles（collectContextDocReads 提取的 read 成功调用
+ * 清单）→ 受保护文档候选清单。
+ * 数组序即激活序（提取端：按最近成功读取位置升序，尾部 = 最近激活）；
+ * Set 保序去重（防御重复读取）。
  * 非数组/缺失输入 → 空清单（空集路径，调用方负责观测提示）。
  */
 export function filterContextDocs(readFiles: unknown): string[] {

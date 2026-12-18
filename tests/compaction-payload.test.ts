@@ -1,8 +1,10 @@
 /**
- * session_compact payload 激活源集成测试 — restore-from-compaction-payload
+ * session_compact 会话记录激活源集成测试 — smart-compact-summary-boundaries §3
  *
- * 验证：readFiles 谓词过滤注入 / 空集 debug 观测 / 事件缺 payload 容错 /
- * 恢复成功时 steer 跳过联动。规则匹配矩阵见 index-compaction.test.ts。
+ * 验证：会话 read 成功调用谓词过滤注入 / 空集观测 / 分支无候选容错 /
+ * 恢复成功时 steer 跳过联动。供数方式：pi.sessionManager.getBranch()
+ * 分支条目（assistant toolCall + toolResult 跨消息配对），事件 payload
+ * 不再参与。规则匹配矩阵见 index-compaction.test.ts。
  */
 
 import { mkdirSync, mkdtempSync, writeFileSync } from "node:fs";
@@ -27,25 +29,49 @@ let shepherdExtension: typeof import("../index").default;
 // helpers 的共享 vi.mock 覆盖本文件同名 mock（后注册胜出）——不另建
 // vi.mock，直接定制共享 mockGetEffectiveConfig 返回 contextRestore。
 
-/** 触发 session_compact 事件（携带宿主 compactionEntry payload） */
-async function fireCompact(readFiles: unknown) {
-	const pi = (fireCompact as unknown as { _pi?: ReturnType<typeof makeMockPi> })._pi!;
+/** 构造「assistant 发起 read → toolResult 成功」的会话分支条目 */
+function makeReadBranch(paths: string[]) {
+	const entries: Array<Record<string, unknown>> = [];
+	let n = 0;
+	for (const path of paths) {
+		const id = `call-${n++}`;
+		entries.push({
+			type: "message",
+			message: {
+				role: "assistant",
+				content: [{ type: "toolCall", id, name: "read", arguments: { path } }],
+			},
+		});
+		entries.push({
+			type: "message",
+			message: {
+				role: "toolResult",
+				toolCallId: id,
+				toolName: "read",
+				content: [{ type: "text", text: "ok" }],
+				isError: false,
+			},
+		});
+	}
+	return entries;
+}
+
+/** 触发 session_compact 事件；激活源由 ctx.sessionManager.getBranch() 供数 */
+async function fireBranch(paths: string[]) {
+	const pi = (fireBranch as unknown as { _pi?: ReturnType<typeof makeMockPi> })._pi!;
+	const ctx = makeCtx();
+	ctx.sessionManager.getBranch.mockReturnValue(makeReadBranch(paths));
 	const hs = pi._handlers.get("session_compact");
 	expect(hs).toBeDefined();
 	for (const h of hs!) {
 		await h(
-			{
-				type: "session_compact",
-				reason: "threshold",
-				willRetry: false,
-				compactionEntry: { details: { readFiles } },
-			},
-			makeCtx(),
+			{ type: "session_compact", reason: "threshold", willRetry: false },
+			ctx,
 		);
 	}
 }
 
-describe("session_compact — payload 激活源注入", () => {
+describe("session_compact — 会话记录激活源注入", () => {
 	let pi: ReturnType<typeof makeMockPi>;
 	let tmp: string;
 	let skillPath: string;
@@ -65,7 +91,7 @@ describe("session_compact — payload 激活源注入", () => {
 		const mod = await import("../index");
 		shepherdExtension = mod.default;
 		pi = makeMockPi();
-		(fireCompact as unknown as { _pi?: typeof pi })._pi = pi;
+		(fireBranch as unknown as { _pi?: typeof pi })._pi = pi;
 		shepherdExtension(pi as unknown as ExtensionAPI);
 
 		tmp = mkdtempSync(join(tmpdir(), "cp-"));
@@ -83,8 +109,8 @@ describe("session_compact — payload 激活源注入", () => {
 		vi.useRealTimers();
 	});
 
-	it("readFiles 命中谓词 → sendMessage 持久注入（含边界标记，非命中过滤）", async () => {
-		await fireCompact([skillPath, "C:/x/README.md", designPath]);
+	it("会话 read 命中谓词 → sendMessage 持久注入（含边界标记，非命中过滤）", async () => {
+		await fireBranch([skillPath, "C:/x/README.md", designPath]);
 		expect(pi.sendMessage).toHaveBeenCalledTimes(1);
 		const [msg, opts] = pi.sendMessage.mock.calls[0] as [
 			Record<string, unknown>,
@@ -98,14 +124,14 @@ describe("session_compact — payload 激活源注入", () => {
 		expect(content).not.toContain("README");
 	});
 
-	it("空集（readFiles 无命中）→ 日志 empty 行、零注入", async () => {
-		await fireCompact(["C:/x/README.md", "C:/y/docs/ADR.md"]);
+	it("空集（分支无保护文档命中）→ 日志 empty 行、零注入", async () => {
+		await fireBranch(["C:/x/README.md", "C:/y/docs/ADR.md"]);
 		expect(pi.sendMessage).not.toHaveBeenCalled();
 		const logged = vi.mocked(logRestore).mock.calls.map((c) => String(c[0]));
 		expect(logged.some((l) => l.startsWith("empty"))).toBe(true);
 	});
 
-	it("事件缺 payload（旧形态）→ 容错为空集，不崩溃", async () => {
+	it("分支无候选（getBranch 空数组）→ 容错为空集，不崩溃", async () => {
 		const hs = pi._handlers.get("session_compact");
 		for (const h of hs!) {
 			await h({ type: "session_compact", reason: "manual", willRetry: false }, makeCtx());
@@ -122,7 +148,7 @@ describe("session_compact — payload 激活源注入", () => {
 				reason: "正文挥发",
 			},
 		] as never);
-		await fireCompact([skillPath]);
+		await fireBranch([skillPath]);
 		expect(pi.sendMessage).toHaveBeenCalledTimes(1); // 恢复注入
 		const logged = vi.mocked(logRestore).mock.calls.map((c) => String(c[0]));
 		expect(logged.some((l) => l.startsWith("ok") && l.includes("restored=1"))).toBe(
