@@ -4,7 +4,7 @@
  * 参照 builtin-hook-support.test.ts 先例接线：直接走 validateRule（真实校验器）。
  * 行为契约（specs/rule-conditions/spec.md + tasks.md 3.4）：
  * - 两谓词配非 tool_call hook → 写入被拒（错误信息含谓词名 + 受支持 hook 列表）
- * - timeout_gte 缺 threshold / threshold 非数值 → 写入被拒
+ * - timeout_gte 缺 threshold / threshold 非数值 / threshold 非正数 → 写入被拒
  * - 两谓词配 tool_call（threshold 合法）→ 写入通过
  */
 import { describe, expect, it } from "vitest";
@@ -45,7 +45,7 @@ describe("command_hit / timeout_gte 供能矩阵（validateRule）", () => {
 		const res = validateRule(makeCondRule("tool_call", [{ builtin: "timeout_gte" }]));
 		expect(res.valid).toBe(false);
 		const joined = res.errors.join("\n");
-		expect(joined).toContain("必须提供数值 threshold");
+		expect(joined).toContain("必须提供正数 threshold");
 	});
 
 	it("timeout_gte threshold 非数值（字符串）→ 拒绝", () => {
@@ -53,7 +53,7 @@ describe("command_hit / timeout_gte 供能矩阵（validateRule）", () => {
 			makeCondRule("tool_call", [{ builtin: "timeout_gte", threshold: "600" }]),
 		);
 		expect(res.valid).toBe(false);
-		expect(res.errors.join("\n")).toContain("必须提供数值 threshold");
+		expect(res.errors.join("\n")).toContain("必须提供正数 threshold");
 	});
 
 	it("timeout_gte threshold NaN → 拒绝", () => {
@@ -61,7 +61,23 @@ describe("command_hit / timeout_gte 供能矩阵（validateRule）", () => {
 			makeCondRule("tool_call", [{ builtin: "timeout_gte", threshold: Number.NaN }]),
 		);
 		expect(res.valid).toBe(false);
-		expect(res.errors.join("\n")).toContain("必须提供数值 threshold");
+		expect(res.errors.join("\n")).toContain("必须提供正数 threshold");
+	});
+
+	it("timeout_gte threshold 零 → 拒绝", () => {
+		const res = validateRule(
+			makeCondRule("tool_call", [{ builtin: "timeout_gte", threshold: 0 }]),
+		);
+		expect(res.valid).toBe(false);
+		expect(res.errors.join("\n")).toContain("必须提供正数 threshold");
+	});
+
+	it("timeout_gte threshold 负数 → 拒绝", () => {
+		const res = validateRule(
+			makeCondRule("tool_call", [{ builtin: "timeout_gte", threshold: -1 }]),
+		);
+		expect(res.valid).toBe(false);
+		expect(res.errors.join("\n")).toContain("必须提供正数 threshold");
 	});
 
 	it("command_hit 配 tool_call → 通过", () => {

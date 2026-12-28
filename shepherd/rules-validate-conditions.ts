@@ -40,7 +40,7 @@ const BUILTIN_HOOK_SUPPORT: Record<string, string[]> = {
 
 /**
  * 校验 conditions 数组：field 枚举 / builtin 枚举 / builtin×hook 供能 /
- * has_read pattern 必填 / timeout_gte threshold 必填+数值 / 正则可编译。
+ * has_read pattern 必填 / timeout_gte threshold 必填+正数 / 正则可编译。
  */
 export function validateConditions(
 	conditions: unknown[],
@@ -87,13 +87,13 @@ export function validateConditions(
 				`conditions[${i}].builtin "has_read" 必须提供 pattern（路径正则，如 "factor-optimizer"）`,
 			);
 		}
-		// timeout_gte 谓词的 threshold 必填 + 数值校验（秒制超时阈值）
+		// timeout_gte 谓词的 threshold 必填 + 正数校验（秒制超时阈值；≤ 0 会使「timeout ≥ threshold」对任何已声明 timeout 恒成立）
 		if (
 			cond.builtin === "timeout_gte" &&
-			(typeof cond.threshold !== "number" || Number.isNaN(cond.threshold))
+			!(typeof cond.threshold === "number" && cond.threshold > 0)
 		) {
 			errors.push(
-				`conditions[${i}].builtin "timeout_gte" 必须提供数值 threshold（秒制超时阈值，如 600）`,
+				`conditions[${i}].builtin "timeout_gte" 必须提供正数 threshold（秒制超时阈值，如 600）`,
 			);
 		}
 		if (cond.pattern) {
