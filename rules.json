@@ -564,30 +564,30 @@
 		"reason": "💡 bash 工具的 timeout 单位是秒，是否填成了毫秒；确认前先换算：120000 = 120 秒。真要等这么久请改用 schedule 定时任务工具挂唤起。"
 	},
 	{
+		"comment": "[long-task:sleep] 含 sleep 等待的 bash 命令首次拦截：改用 schedule 定时任务或先跑小 case（ADR-0085 门控停用态）",
+		"enabled": false,
+		"hook": "tool_call",
+		"tool": "bash",
 		"action": "block",
-		"comment": "[long-task:sleep] 含 sleep 的 bash 命令首次拦截：改用 schedule 定时任务或先跑小 case（ADR-0085 门控停用态）",
 		"conditions": [
 			{
 				"field": "command",
-				"pattern": "(?<!\\.)\\bsleep\\b(?![-.])"
+				"pattern": "(?:^|[;&|\\n]\\s*|\\bdo\\s+|\\bthen\\s+)sleep\\s+[^\\s;&|)]"
 			},
 			{
 				"builtin": "command_hit",
 				"negate": true
 			}
 		],
-		"enabled": false,
-		"hook": "tool_call",
-		"reason": "⚠ 这条命令含 sleep，会让会话阻塞空等（同一条命令本会话只拦这一次，确认无误后原样重发即放行）：(a) 若是在等某个时刻或他方结果，改用 schedule 定时任务工具挂唤起，不要让会话干等；(b) 若是要跑大规模任务，先用小 case 跑通、对耗时建立把握，再发全量。本规则的启用受 ADR-0085 门控（误伤观察期 + ADR 裁决）。",
-		"tool": "bash"
+		"reason": "⚠ 这条命令含 sleep 等待，会让会话阻塞空等（同一条命令本会话只拦这一次，确认无误后原样重发即放行）：(a) 若是在等某个时刻或他方结果，改用 schedule 定时任务工具挂唤起，不要让会话干等；(b) 若是要跑大规模任务，先用小 case 跑通、对耗时建立把握，再发全量。本规则的启用受 ADR-0085 门控（误伤观察期 + ADR 裁决）。"
 	},
 	{
 		"action": "block",
-		"comment": "[long-task:timeout] bash timeout ≥ 600 秒首次拦截：超 10 分钟应考虑 schedule 定时任务与先跑小 case（ADR-0085 门控停用态）",
+		"comment": "[long-task:timeout] bash timeout ≥ 1800 秒首次拦截：超 30 分钟应考虑 schedule 定时任务与先跑小 case（ADR-0085 门控停用态）",
 		"conditions": [
 			{
 				"builtin": "timeout_gte",
-				"threshold": 600
+				"threshold": 1800
 			},
 			{
 				"builtin": "command_hit",
@@ -596,7 +596,7 @@
 		],
 		"enabled": false,
 		"hook": "tool_call",
-		"reason": "⚠ 这条命令声明的 timeout 超过 10 分钟（同一条命令本会话只拦这一次，确认无误后原样重发即放行）：(a) 若是在等某个时刻或他方结果，改用 schedule 定时任务工具挂唤起，不要让会话阻塞；(b) 若是要跑大规模任务，先用小 case 跑通、对耗时建立把握，再发全量。本规则的启用受 ADR-0085 门控（误伤观察期 + ADR 裁决）。",
+		"reason": "⚠ 这条命令声明的 timeout 超过 30 分钟（同一条命令本会话只拦这一次，确认无误后原样重发即放行）：(a) 若是在等某个时刻或他方结果，改用 schedule 定时任务工具挂唤起，不要让会话阻塞；(b) 若是要跑大规模任务，先用小 case 跑通、对耗时建立把握，再发全量。本规则的启用受 ADR-0085 门控（误伤观察期 + ADR 裁决）。",
 		"tool": "bash"
 	}
 ]
