@@ -304,7 +304,7 @@
 		"message": "⛔ 禁止通过 bash 修改 settings.json！使用 settings_patch 工具安全修改（支持全局 scope='global' 和项目级 scope='project'），或 settings_rollback 回滚。",
 		"reason": "禁止通过 bash 直接写入 settings.json（如 echo > / sed -i / python 写入），但允许 git 操作（status/diff/reset/checkout/restore/add/rm/log）和只读命令（grep/find/ls/cat/head/tail/diff/test/python3 解析读取）。必须使用 settings_patch 工具。",
 		"tool": "bash",
-		"enabled": false
+		"enabled": true
 	},
 	{
 		"comment": "[arch] 编辑 YAML 规则后提醒同步安全网",
@@ -366,7 +366,7 @@
 		],
 		"message": "⛔ shepherd: 直接编辑 settings.json 曾导致配置丢失（119行变3行）。必须使用 settings_patch 工具（自动备份+文件锁+校验），或 settings_rollback 回滚。",
 		"reason": "直接 edit/write settings.json 曾导致配置丢失（119行变3行）。必须使用 settings_patch 工具。",
-		"enabled": false
+		"enabled": true
 	},
 	{
 		"action": "block",
