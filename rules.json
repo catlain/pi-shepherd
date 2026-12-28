@@ -3,7 +3,7 @@
 		"comment": "[rtk] 自动代理高频 bash 命令",
 		"tool": "bash",
 		"action": "rewrite",
-		"pattern": "^(git\\s+(status|log|diff)|cargo\\s+(test|build|clippy)|pytest)\\b",
+		"pattern": "^(git\\s+(status|diff)|cargo\\s+(test|build|clippy)|pytest)\\b",
 		"flags": "",
 		"reason": "rtk command rewrite：自动加 rtk 前缀压缩输出",
 		"enabled": true
@@ -538,6 +538,15 @@
 		"pattern": "\\.pi[/\\\\](?:agent[/\\\\])?memory[/\\\\][^/\\\\]+\\.md$",
 		"action": "block",
 		"reason": "⛔ 禁止用 edit/write 直接写记忆文件（L1 ~/.pi/agent/memory/*.md 与 L2 <project>/.pi/memory/*.md，含 L2 索引 <project>/.pi/memory/MEMORY.md；L1 索引 ~/.pi/agent/MEMORY.md 在 agent 根、不在本模式覆盖内）。直写会绕过 pi-memory 写入校验：文件名 topic--kw1..kw5.md 格式、关键词≤5 且与首行一致、路由 facet 前缀（ADR-0045）、单文件≤200 行、重复合并检测、MEMORY.md 索引同步。合法路径（四工具）：memory_update 新建/整体覆盖+索引同步；memory_edit 片段精确替换；memory_delete 删除+索引清理；memory_rename 改名+全库硬编码引用探测+索引同步。索引不对用 memory_index 触发 rebuildIndex 重建，勿手改。【已启用】本规则经 ADR-0090 启用（门控条件见 ADR-0085：登记日探针矩阵 5/5 + 误伤观察期结论；change shepherd-memory-direct-write-enable）。确认误伤时用 shepherd_rules 工具临时置 enabled:false 并回报，勿绕过。",
+		"enabled": true
+	},
+	{
+		"comment": "[backlog] 禁止 edit/write 直写挂账条目文件（已启用，ADR-0108）",
+		"hook": "tool_call",
+		"tool": "edit|write",
+		"pattern": "\\.pi[/\\\\](?:agent[/\\\\])?backlog[/\\\\][^/\\\\]+\\.md$",
+		"action": "block",
+		"reason": "⛔ 禁止用 edit/write 直接写挂账条目文件（L1 全局 ~/.pi/agent/backlog/*.md 与 L2 项目 <project>/.pi/backlog/*.md，只限该目录下直接子文件、单层）。直写会绕过 pi-backlog 工具面的校验与互斥：是什么非空 / 涉及≥1 锚点校验、文件名生成与冲突重试、mkdir 文件锁互斥（withEntryLock）、状态字段一致性、backlog_list 读时自愈。合法路径（五工具）：backlog_add 新建、backlog_list 查询、backlog_edit 局部修改（传了的字段才改）、backlog_close 核销（翻 closed、文件保留）、backlog_delete 删除。【已启用，ADR-0108】门控核验通过后翻转 enabled:true：停用态静态探针 12/12（正例两级目录正反斜杠全命中、负例子目录 / 非 .md / 含 backlog 字样的非条目全不中；翻转后按 tasks 99.2 点名负例补测至 14/14）+ 启用态真实拦截复测通过（正例 3 全 block、负例 2 放行，5/5）；与 [memory] 规则 ADR-0090 同构，不走误伤观察期（pattern 精确限定单层目录、负例探针过即证不误伤）。确认误伤时用 shepherd_rules 工具临时置 enabled:false 并在 ADR-0108 补记样例与回退决策，勿绕过。SHALL NOT 另增 bash 拦截规则——bash 删/移条目文件由 backlog_list 读时自愈（一条一文件、无索引重建）。",
 		"enabled": true
 	}
 ]
