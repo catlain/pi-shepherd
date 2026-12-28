@@ -34,6 +34,7 @@ vi.mock("../shepherd/rules.js", () => ({
 	getMatchTargets: (...args: any[]) => mockedGetMatchTargets(...args),
 	isRtkAvailable: false,
 	isSubagent: vi.fn(() => false),
+	buildBuiltinContext: vi.fn(() => ({})),
 	ruleMatches: (...args: any[]) => mockedRuleMatches(...args),
 	toolMatches: (ruleTool: string | undefined, eventTool: string) => {
 		if (!ruleTool) return true;

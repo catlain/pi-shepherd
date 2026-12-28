@@ -10,6 +10,8 @@ export const VALID_CONDITION_BUILTINS = [
 	"not_question_ending", // AI 最后一条消息不以问句结尾（用于抑制“等待回复”场景的 agent_end 提醒）
 	"has_read", // 会话内已成功 read 过匹配 condition.pattern（路径正则）的文件
 	"always", // 始终匹配
+	"command_hit", // 当前命令文本（事件原始入参 command trim 后）本会话已被 block 拦过——查 StateTracker.blockedCommandKeys 含与否；tool_call 供能；无附加参数（常配 negate:true 实现「未被拦过才通过」）
+	"timeout_gte", // 当前工具入参 timeout（秒制数值）≥ threshold——数值参数 threshold 挂 Condition（秒制阈值、必填由写入校验保证）；tool_call 供能
 ] as const;
 export type ConditionBuiltin = (typeof VALID_CONDITION_BUILTINS)[number];
 
@@ -21,18 +23,25 @@ export interface BuiltinContext {
 	lastAssistantText?: string;
 	/** 会话内已成功 read 的文件路径集合（has_read 谓词数据源，由 StateTracker 供能） */
 	readPaths?: readonly string[];
+	/** 会话内已被 block 拦截的命令键集合（command_hit 谓词数据源，由 StateTracker 供能） */
+	blockedCommandKeys?: readonly string[];
+	/** 当前工具调用入参（tool_call 场景经 extra 透传供入；command_hit / timeout_gte 谓词数据源） */
+	toolInput?: Readonly<Record<string, unknown>>;
 }
 
 /** toolState 中工厂可提取的字段（避免 tool-hooks 循环 import，用结构子集） */
 export interface ToolStateLike {
 	hasEdits?: boolean;
-	tracker?: { getReadPaths?(): readonly string[] };
+	tracker?: {
+		getReadPaths?(): readonly string[];
+		getBlockedCommandKeys?(): readonly string[];
+	};
 }
 
 /**
  * BuiltinContext 统一组装工厂（单一来源）：
- * - 从 toolState 提取 hasEdits / readPaths（所有 hook 场景可用）
- * - extra 承载场景特定字段（agent 系的 git_*、lastAssistantText）
+ * - 从 toolState 提取 hasEdits / readPaths / blockedCommandKeys（所有 hook 场景可用）
+ * - extra 承载场景特定字段（agent 系的 git_*、lastAssistantText；tool_call 的 toolInput）
  *
  * 所有 ruleMatches 调用点 SHALL 走本工厂——散装组装会导致字段覆盖漂移
  * （历史实证：has_read 在 agent_end 恒 false、has_edits 在 tool 场景恒 false）。
@@ -44,13 +53,17 @@ export function buildBuiltinContext(
 	return {
 		hasEdits: toolState?.hasEdits ?? false,
 		readPaths: toolState?.tracker?.getReadPaths?.() ?? [],
+		blockedCommandKeys:
+			toolState?.tracker?.getBlockedCommandKeys?.() ?? [],
 		...extra,
 	};
 }
 
-/** builtin 条件的逐条件附加上下文（per-condition 参数，如 has_read 的 pattern） */
+/** builtin 条件的逐条件附加上下文（per-condition 参数，如 has_read 的 pattern、timeout_gte 的 threshold） */
 export interface BuiltinConditionParams {
 	pattern?: string;
+	/** timeout_gte 数值参数：秒制阈值（必填，由写入校验保证） */
+	threshold?: number;
 	_compiled?: RegExp;
 }
 
@@ -138,6 +151,20 @@ export function matchBuiltinCondition(
 			const re = cond?._compiled;
 			if (!re) return false;
 			return (ctx.readPaths ?? []).some((p) => re.test(p));
+		}
+		case "command_hit": {
+			// 当前命令文本（trim 后）是否在会话已拦键集合中；toolInput 缺失或无 command 入参（非 bash 工具）→ false
+			const command = ctx.toolInput?.command;
+			if (typeof command !== "string") return false;
+			return (ctx.blockedCommandKeys ?? []).includes(command.trim());
+		}
+		case "timeout_gte": {
+			// 当前工具入参 timeout（秒制数值）≥ threshold；timeout 缺省/非数值（NaN 比较恒 false）→ false；
+			// threshold 由写入校验保证存在，防御性兜底取 +∞（缺参不误通过）
+			return (
+				Number(ctx.toolInput?.timeout) >=
+				(cond?.threshold ?? Number.POSITIVE_INFINITY)
+			);
 		}
 	}
 }

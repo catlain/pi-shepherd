@@ -6,6 +6,7 @@ import * as fs from "node:fs";
 import * as os from "node:os";
 import * as path from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { VALID_CONDITION_BUILTINS } from "../shepherd/conditions";
 import { registerRulesEditorTool } from "../shepherd/rules-tool";
 
 /** 模拟 pi.registerTool，捕获 execute 回调供测试调用 */
@@ -280,5 +281,17 @@ describe("rules-tool 集成测试", () => {
 			scope: "global",
 		});
 		expect(extractText(result)).toContain("暂无");
+	});
+
+	// ── 工具描述防漂移（INV-04 枚举单一源派生）──────────
+
+	it("工具描述的 builtin 枚举串与 VALID_CONDITION_BUILTINS 同步派生", () => {
+		const { pi, getTool } = createMockPi();
+		registerRulesEditorTool(pi, rulesDir, tmpDir);
+		const description = getTool().parameters.properties.rule
+			.description as string;
+		for (const builtin of VALID_CONDITION_BUILTINS) {
+			expect(description).toContain(builtin);
+		}
 	});
 });

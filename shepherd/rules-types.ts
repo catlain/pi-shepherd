@@ -38,6 +38,8 @@ export interface Condition {
 	negate?: boolean;
 	/** 内置条件：不依赖正则，直接检查环境状态（field/pattern 为占位） */
 	builtin?: ConditionBuiltin;
+	/** builtin 数值参数：timeout_gte 的秒制阈值（必填，由写入校验保证） */
+	threshold?: number;
 	_compiled?: RegExp;
 }
 

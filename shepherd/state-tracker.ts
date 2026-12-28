@@ -28,6 +28,8 @@ export class StateTracker {
 	private consecutiveErrors = 0;
 	/** 会话内已成功 read 的文件路径集合（has_read 谓词数据源；只增不减，会话生命周期） */
 	private readPaths = new Set<string>();
+	/** 会话内已被 block 拦截的命令键集合（command_hit 谓词数据源；会话级、只增不减、block 写入、与 readPaths 同生命周期） */
+	private blockedCommandKeys = new Set<string>();
 	/** 规则级触发状态：key = comment（规则唯一标识），value = { triggered, firedCount } */
 	private ruleStates = new Map<
 		string,
@@ -52,6 +54,17 @@ export class StateTracker {
 	/** 会话内已成功 read 的路径快照（has_read 谓词用） */
 	getReadPaths(): readonly string[] {
 		return [...this.readPaths];
+	}
+
+	/** 记录一条被 block 拦截的命令键（内部 trim；写入点 = tool_call 求值返回 block 的时刻） */
+	addBlockedCommandKey(command: string): void {
+		const key = command.trim();
+		if (key) this.blockedCommandKeys.add(key);
+	}
+
+	/** 会话内已被拦截的命令键快照（command_hit 谓词用） */
+	getBlockedCommandKeys(): readonly string[] {
+		return [...this.blockedCommandKeys];
 	}
 
 	/** 判断规则的状态条件是否满足 */

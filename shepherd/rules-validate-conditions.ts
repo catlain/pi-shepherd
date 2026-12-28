@@ -33,12 +33,14 @@ const BUILTIN_HOOK_SUPPORT: Record<string, string[]> = {
 		"agent_end",
 		"session_shutdown",
 	],
+	command_hit: ["tool_call"], // 去重键仅 tool_call block 分支写入，其余场景恒空集
+	timeout_gte: ["tool_call"], // timeout 数值入参仅 tool_call 场景可读（ctx.toolInput）
 	always: ["*"],
 };
 
 /**
  * 校验 conditions 数组：field 枚举 / builtin 枚举 / builtin×hook 供能 /
- * has_read pattern 必填 / 正则可编译。
+ * has_read pattern 必填 / timeout_gte threshold 必填+数值 / 正则可编译。
  */
 export function validateConditions(
 	conditions: unknown[],
@@ -83,6 +85,15 @@ export function validateConditions(
 		if (cond.builtin === "has_read" && !cond.pattern) {
 			errors.push(
 				`conditions[${i}].builtin "has_read" 必须提供 pattern（路径正则，如 "factor-optimizer"）`,
+			);
+		}
+		// timeout_gte 谓词的 threshold 必填 + 数值校验（秒制超时阈值）
+		if (
+			cond.builtin === "timeout_gte" &&
+			(typeof cond.threshold !== "number" || Number.isNaN(cond.threshold))
+		) {
+			errors.push(
+				`conditions[${i}].builtin "timeout_gte" 必须提供数值 threshold（秒制超时阈值，如 600）`,
 			);
 		}
 		if (cond.pattern) {

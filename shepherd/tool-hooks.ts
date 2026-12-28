@@ -74,13 +74,21 @@ export function registerToolCall(
 				!ruleMatches(
 					rule,
 					targets,
-					{ readPaths: state.tracker.getReadPaths() },
+					buildBuiltinContext(state, { toolInput: event.input }),
 					event.toolName!,
 				)
 			)
 				continue;
 
 			if (rule.action === "block") {
+				// D1: 拦下即写会话级去重键。取值源 SHALL 为事件原始入参 event.input.command
+				// （与查询侧 ctx.toolInput.command 同源），SHALL NOT 取 targets.command——
+				// git commit 命令经 stripCommitMessage 脱敏，脱敏文本写键会使该类命令
+				// 原样重发时键不等、去重失效。入参非字符串不写键；仅 block 分支写键。
+				const command = (event.input as any)?.command;
+				if (typeof command === "string") {
+					state.tracker.addBlockedCommandKey(command);
+				}
 				return { block: true, reason: `⛔ shepherd: ${rule.reason}` };
 			}
 

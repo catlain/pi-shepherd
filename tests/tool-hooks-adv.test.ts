@@ -54,6 +54,7 @@ vi.mock("../shepherd/rules.js", () => ({
 			.includes(eventTool);
 	},
 	isSubagent: mockedIsSubagent,
+	buildBuiltinContext: vi.fn(() => ({})),
 	isRtkAvailable: false,
 }));
 vi.mock("../shepherd/ephemeral.js", () => ({ pushWarning: mockedPushWarning }));

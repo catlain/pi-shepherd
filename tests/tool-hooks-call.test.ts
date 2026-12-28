@@ -43,6 +43,7 @@ vi.mock("../shepherd/rules.js", () => ({
 			.includes(eventTool);
 	},
 	isSubagent: mockedIsSubagent,
+	buildBuiltinContext: vi.fn(() => ({})),
 	isRtkAvailable: false,
 }));
 
