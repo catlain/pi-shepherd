@@ -548,5 +548,55 @@
 		"action": "block",
 		"reason": "⛔ 禁止用 edit/write 直接写挂账条目文件（L1 全局 ~/.pi/agent/backlog/*.md 与 L2 项目 <project>/.pi/backlog/*.md，只限该目录下直接子文件、单层）。直写会绕过 pi-backlog 工具面的校验与互斥：是什么非空 / 涉及≥1 锚点校验、文件名生成与冲突重试、mkdir 文件锁互斥（withEntryLock）、状态字段一致性、backlog_list 读时自愈。合法路径（五工具）：backlog_add 新建、backlog_list 查询、backlog_edit 局部修改（传了的字段才改）、backlog_close 核销（翻 closed、文件保留）、backlog_delete 删除。【已启用，ADR-0108】门控核验通过后翻转 enabled:true：停用态静态探针 12/12（正例两级目录正反斜杠全命中、负例子目录 / 非 .md / 含 backlog 字样的非条目全不中；翻转后按 tasks 99.2 点名负例补测至 14/14）+ 启用态真实拦截复测通过（正例 3 全 block、负例 2 放行，5/5）；与 [memory] 规则 ADR-0090 同构，不走误伤观察期（pattern 精确限定单层目录、负例探针过即证不误伤）。确认误伤时用 shepherd_rules 工具临时置 enabled:false 并在 ADR-0108 补记样例与回退决策，勿绕过。SHALL NOT 另增 bash 拦截规则——bash 删/移条目文件由 backlog_list 读时自愈（一条一文件、无索引重建）。",
 		"enabled": true
+	},
+	{
+		"comment": "[long-task:ms-confusion] bash timeout ≥ 86400 秒：单位是秒，疑似填成了毫秒",
+		"enabled": true,
+		"hook": "tool_call",
+		"tool": "bash",
+		"action": "notify",
+		"conditions": [
+			{
+				"builtin": "timeout_gte",
+				"threshold": 86400
+			}
+		],
+		"reason": "💡 bash 工具的 timeout 单位是秒，是否填成了毫秒；确认前先换算：120000 = 120 秒。真要等这么久请改用 schedule 定时任务工具挂唤起。"
+	},
+	{
+		"action": "block",
+		"comment": "[long-task:sleep] 含 sleep 的 bash 命令首次拦截：改用 schedule 定时任务或先跑小 case（ADR-0085 门控停用态）",
+		"conditions": [
+			{
+				"field": "command",
+				"pattern": "(?<!\\.)\\bsleep\\b(?![-.])"
+			},
+			{
+				"builtin": "command_hit",
+				"negate": true
+			}
+		],
+		"enabled": false,
+		"hook": "tool_call",
+		"reason": "⚠ 这条命令含 sleep，会让会话阻塞空等（同一条命令本会话只拦这一次，确认无误后原样重发即放行）：(a) 若是在等某个时刻或他方结果，改用 schedule 定时任务工具挂唤起，不要让会话干等；(b) 若是要跑大规模任务，先用小 case 跑通、对耗时建立把握，再发全量。本规则的启用受 ADR-0085 门控（误伤观察期 + ADR 裁决）。",
+		"tool": "bash"
+	},
+	{
+		"action": "block",
+		"comment": "[long-task:timeout] bash timeout ≥ 600 秒首次拦截：超 10 分钟应考虑 schedule 定时任务与先跑小 case（ADR-0085 门控停用态）",
+		"conditions": [
+			{
+				"builtin": "timeout_gte",
+				"threshold": 600
+			},
+			{
+				"builtin": "command_hit",
+				"negate": true
+			}
+		],
+		"enabled": false,
+		"hook": "tool_call",
+		"reason": "⚠ 这条命令声明的 timeout 超过 10 分钟（同一条命令本会话只拦这一次，确认无误后原样重发即放行）：(a) 若是在等某个时刻或他方结果，改用 schedule 定时任务工具挂唤起，不要让会话阻塞；(b) 若是要跑大规模任务，先用小 case 跑通、对耗时建立把握，再发全量。本规则的启用受 ADR-0085 门控（误伤观察期 + ADR 裁决）。",
+		"tool": "bash"
 	}
 ]
