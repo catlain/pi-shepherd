@@ -14,10 +14,12 @@ import {
 
 let tmpDir: string;
 let rulesPath: string;
+let backupPath: string;
 
 beforeEach(() => {
 	tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), "shepherd-dedup-"));
 	rulesPath = path.join(tmpDir, "rules.json");
+	backupPath = `${rulesPath}.bak`;
 });
 
 afterEach(() => {
@@ -143,7 +145,7 @@ describe("findDuplicateBySignature", () => {
 
 // ── addRule 去重覆盖 ──────────────────────────────────────
 
-describe("addRule 去重覆盖", () => {
+describe("addRule 同签名拒绝", () => {
 	it("新规则正常追加", () => {
 		writeRules([{ comment: "existing", reason: "test" }]);
 		const result = addRule(rulesPath, {
@@ -157,34 +159,49 @@ describe("addRule 去重覆盖", () => {
 		expect(readRulesFile()).toHaveLength(2);
 	});
 
-	it("签名重复时覆盖而非追加", () => {
+	it("签名重复时拒绝而非覆盖", () => {
+		const existing = {
+			comment: "old comment",
+			reason: "old reason",
+			tool: "bash",
+			hook: "tool_call",
+			conditions: [
+				{ field: "path", pattern: "\\.ts$" },
+				{ builtin: "timeout_gte", threshold: 86400 },
+			],
+			action: "block",
+		};
 		writeRules([
-			{
-				comment: "old comment",
-				reason: "old reason",
-				tool: "bash",
-				pattern: "rm -rf",
-				action: "block",
-			},
+			existing,
 			{ comment: "other", reason: "test", tool: "write", pattern: "\\.env" },
 		]);
+		const before = fs.readFileSync(rulesPath, "utf-8");
 		const result = addRule(rulesPath, {
 			comment: "updated comment",
 			reason: "new reason",
 			tool: "bash",
-			pattern: "rm -rf",
+			hook: "tool_call",
+			// 与 existing 同签名：normalizeConditions 对 {field, pattern} 排序归一后相同
+			// （builtin 项宽口径归一，threshold 600 不构成不同签名）
+			conditions: [
+				{ field: "path", pattern: "\\.ts$" },
+				{ builtin: "timeout_gte", threshold: 600 },
+			],
 			action: "block",
 		});
-		expect(result.success).toBe(true);
-		expect(result.overwritten).toBe(true);
-		expect(result.index).toBe(0);
-		expect(readRulesFile()).toHaveLength(2); // 没有增加
-		const rules = readRulesFile();
-		expect((rules[0] as any).comment).toBe("updated comment");
-		expect((rules[1] as any).comment).toBe("other"); // 不受影响
+		// 拒绝而非覆盖：success=false、文件原样、.bak 不新建、不追加
+		expect(result.success).toBe(false);
+		expect(fs.readFileSync(rulesPath, "utf-8")).toBe(before);
+		expect(fs.existsSync(backupPath)).toBe(false);
+		expect(readRulesFile()).toHaveLength(2);
+		// duplicate 指向已有规则：index + comment + 完整 conditions（threshold 原值在列）
+		expect(result.duplicate?.index).toBe(0);
+		expect(result.duplicate?.comment).toBe("old comment");
+		expect(result.duplicate?.rule.conditions).toEqual(existing.conditions);
+		expect((result.duplicate?.rule.conditions as any[])[1].threshold).toBe(86400);
 	});
 
-	it("签名部分匹配不算重复（不同 action 不覆盖）", () => {
+	it("签名部分匹配不算重复（不同 action 正常追加）", () => {
 		writeRules([
 			{
 				comment: "block",
@@ -202,20 +219,19 @@ describe("addRule 去重覆盖", () => {
 			action: "notify",
 		});
 		expect(result.success).toBe(true);
-		expect(result.overwritten).toBeUndefined();
 		expect(readRulesFile()).toHaveLength(2); // 追加，不覆盖
 	});
 
-	it("check 规则去重", () => {
-		writeRules([
-			{
-				comment: "old",
-				reason: "r",
-				hook: "agent_end",
-				check: "git_uncommitted",
-				action: "notify",
-			},
-		]);
+	it("check 规则签名重复拒绝", () => {
+		const existing = {
+			comment: "old",
+			reason: "r",
+			hook: "agent_end",
+			check: "git_uncommitted",
+			action: "notify",
+		};
+		writeRules([existing]);
+		const before = fs.readFileSync(rulesPath, "utf-8");
 		const result = addRule(rulesPath, {
 			comment: "new",
 			reason: "r",
@@ -223,8 +239,14 @@ describe("addRule 去重覆盖", () => {
 			check: "git_uncommitted",
 			action: "notify",
 		});
-		expect(result.overwritten).toBe(true);
+		// 拒绝而非覆盖：success=false、文件原样、.bak 不新建、不追加
+		expect(result.success).toBe(false);
+		expect(fs.readFileSync(rulesPath, "utf-8")).toBe(before);
+		expect(fs.existsSync(backupPath)).toBe(false);
 		expect(readRulesFile()).toHaveLength(1);
-		expect((readRulesFile()[0] as any).comment).toBe("new");
+		// duplicate 指向已有 check 规则
+		expect(result.duplicate?.index).toBe(0);
+		expect(result.duplicate?.comment).toBe("old");
+		expect(result.duplicate?.rule.check).toBe("git_uncommitted");
 	});
 });

@@ -49,7 +49,7 @@ export interface WriteResult {
 	error?: string;
 	index?: number;
 	deleted?: { comment: string; [key: string]: unknown };
-	overwritten?: boolean;
+	duplicate?: { index: number; comment: string; rule: Record<string, unknown> };
 	warning?: string;
 }
 
@@ -193,14 +193,18 @@ export function addRule(
 	const validation = validateRule(rule);
 	if (!validation.valid)
 		return { success: false, error: validation.errors.join("; ") };
-	// 去重检测：签名相同则覆盖
+	// 去重检测：签名相同则拒绝写入（不落盘、不触发备份创建）
 	const dupIdx = findDuplicateBySignature(rules, rule);
 	if (dupIdx !== null) {
-		rules[dupIdx] = rule;
-		const writeResult = safeWrite(filePath, rules);
-		return writeResult.success
-			? { success: true, index: dupIdx, overwritten: true }
-			: writeResult;
+		return {
+			success: false,
+			error: `签名重复：已存在同签名规则 [${dupIdx}]，未写入`,
+			duplicate: {
+				index: dupIdx,
+				comment: (rules[dupIdx].comment as string) || "",
+				rule: rules[dupIdx],
+			},
+		};
 	}
 	rules.push(rule);
 	const writeResult = safeWrite(filePath, rules);

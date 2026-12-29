@@ -128,19 +128,24 @@ export function registerRulesEditorTool(
 					);
 					if (targetScope === "project") ensureProjectDir(effectiveCwd);
 					const result = addRule(filePath, params.rule);
-					if (!result.success) return textResult(`❌ ${result.error}`);
+					if (!result.success) {
+						if (result.duplicate) {
+							const d = result.duplicate;
+							return textResult(
+								`🚫 拒绝写入：已存在同签名规则 [${targetScope}:${d.index}]${d.comment ? `「${d.comment}」` : ""}\n已有规则完整内容：\n${JSON.stringify(d.rule, null, 2)}\n出路二选一：\n① 确认重复 → 放弃本次添加；\n② 确需并存 → 调整新规则 conditions 使签名不同后重新添加，或修订既有规则：shepherd_rules action=update index=${d.index} changes={...}（changes.conditions 须携带完整新数组整体替换，update 不能局部改单参数）`,
+							);
+						}
+						return textResult(`❌ ${result.error}`);
+					}
 					const warning = checkCrossScopeDuplicate(
 						targetScope,
 						rulesDir,
 						effectiveCwd,
 						params.rule,
 					);
-					const overwrittenMsg = result.overwritten
-						? " (覆盖已有同签名规则)"
-						: "";
 					const warningMsg = warning ? `\n${warning}` : "";
 					return textResult(
-						`✅ ${scopeLabel(targetScope)}规则已添加 [${targetScope}:${result.index}]${overwrittenMsg}${warningMsg}`,
+						`✅ ${scopeLabel(targetScope)}规则已添加 [${targetScope}:${result.index}]${warningMsg}`,
 					);
 				}
 				case "update": {

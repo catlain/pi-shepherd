@@ -88,9 +88,10 @@ describe("addRule", () => {
 	});
 
 	it("添加前自动创建备份", () => {
-		const original = [{ comment: "orig", reason: "test" }];
+		// 数据须签名不同（无触发器字段的规则 dedupKey 均为 "|||"，S1 后同签名拒绝写入不建备份）
+		const original = [{ comment: "orig", reason: "test", tool: "bash", pattern: "ls", action: "notify" }];
 		writeRules(original);
-		addRule(rulesPath, { comment: "new", reason: "test" });
+		addRule(rulesPath, { comment: "new", reason: "test", tool: "bash", pattern: "pwd", action: "notify" });
 		expect(fs.existsSync(backupPath)).toBe(true);
 		expect(JSON.parse(fs.readFileSync(backupPath, "utf-8"))).toEqual(original);
 	});
