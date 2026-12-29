@@ -106,6 +106,12 @@ const shouldNotBlock: Case[] = [
 	["bash rg 搜索（段首白名单放行）", "bash", { command: "rg 'mcp' settings.json" }],
 	['bash rg 引号内竖线（不作段锚）', "bash", { command: 'rg "a|b" settings.json' }],
 	['bash grep -c 引号内分号（不作段锚）', "bash", { command: 'grep -c "a;b" settings.json' }],
+	// python3 分支现状基线（**锁定现状、非设计意图**）：引号原子化后 settings.json 在引号内不裸出现 → 放行。
+	// 这是 design Risks 登记的存量「白名单词 + 引号内目标」洞（与现行规则行为一致，本案不扩大不缩小）；
+	// 二期治理 pattern 时这两条应转为 block——届时此处的红是预期信号，不是回归。
+	["bash python3 纯写（存量放行洞：目标在引号内）", "bash", { command: "python3 -c \"import json; json.dump({}, open('settings.json', 'w'))\"" }],
+	["bash python3 读写混合（存量放行洞：目标在引号内）", "bash", { command: "python3 -c \"import json; d = json.load(open('settings.json')); json.dump(d, open('settings.json', 'w'))\"" }],
+	["bash sed -n 纯读（特例段首命中、段内无 -i 与重定向）", "bash", { command: "sed -n '1,20p' settings.json" }],
 	["bash 不含 settings.json 的命令", "bash", { command: "npm test" }],
 ];
 
