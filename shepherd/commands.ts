@@ -43,7 +43,7 @@ export function setContextRestoreConfig(
 ): ContextRestoreConfig {
 	const current = readCurrentConfig();
 	const merged = { ...DEFAULT_CONTEXT_RESTORE, ...current, ...patch };
-	// WithBackup 版的 settingsPath 无默认值（会写空路径），必须显式传入
+	// 显式传 barrel 导出的 settingsPath（支持 PI_AGENT_DIR）——与读路径同源，不依赖库默认值
 	const { errors } = patchSettingsSectionWithBackup(
 		"shepherd",
 		{ contextRestore: merged },
