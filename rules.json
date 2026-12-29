@@ -302,7 +302,7 @@
 		],
 		"hook": "tool_call",
 		"message": "⛔ 禁止通过 bash 修改 settings.json！使用 settings_patch 工具安全修改（支持全局 scope='global' 和项目级 scope='project'），或 settings_rollback 回滚。",
-		"reason": "禁止通过 bash 直接写入 settings.json（重定向/sed -i/tee/cp/mv 等）。白名单词须与 settings.json 同段且位于段首（命令位）才放行：git、grep、find、ls、cat、head、tail、diff、test、wc、rg、sed -n（段内无 -i 与重定向）、python3 含 json.load；跨段白名单词与路径片段（如 /git/）不豁免（2026-12 实测 3 条 cp 备份恢复链借后段白名单词绕过）。必须使用 settings_patch 工具（自动备份+文件锁+校验），或 settings_rollback 回滚。",
+		"reason": "禁止通过 bash 直接写入 settings.json（重定向/sed -i/tee/cp/mv 等）。白名单词须与 settings.json 同段且位于段首（命令位）才放行：git、grep、find、ls、cat、head、tail、diff、test、wc、rg、sed -n（段内无 -i 与重定向）、python3 含 json.load；跨段白名单词与路径片段（如 /git/）不豁免（2026-12 实测 3 条 cp 备份恢复链借后段白名单词绕过）；引号内的 |;& 不作段分隔符（引号串原子化，段锚只认引号外的分隔符）。必须使用 settings_patch 工具（自动备份+文件锁+校验），或 settings_rollback 回滚。",
 		"tool": "bash",
 		"enabled": true
 	},
