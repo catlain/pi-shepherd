@@ -22,6 +22,7 @@ import type { ExtensionAPI } from "@earendil-works/pi-coding-agent";
 import {
 	getEffectiveConfig,
 	patchSettingsSectionWithBackup,
+	SETTINGS_PATH,
 } from "@pi-atelier/shared-utils";
 import {
 	applyTriggerSet,
@@ -42,11 +43,16 @@ export function setContextRestoreConfig(
 ): ContextRestoreConfig {
 	const current = readCurrentConfig();
 	const merged = { ...DEFAULT_CONTEXT_RESTORE, ...current, ...patch };
-	patchSettingsSectionWithBackup(
+	// WithBackup 版的 settingsPath 无默认值（会写空路径），必须显式传入
+	const { errors } = patchSettingsSectionWithBackup(
 		"shepherd",
 		{ contextRestore: merged },
 		{ contextRestore: DEFAULT_CONTEXT_RESTORE },
+		{ settingsPath: SETTINGS_PATH },
 	);
+	if (errors.length > 0) {
+		throw new Error(`contextRestore 写盘失败：${errors.join("；")}`);
+	}
 	return merged;
 }
 
@@ -123,11 +129,15 @@ function handleTokens(args: string[], notify: Notify): void {
 		notify(`无效参数 "${val}"（需正整数或 on/off）\n${USAGE}`, "warning");
 		return;
 	}
-	const merged = setContextRestoreConfig(patch);
-	notify(
-		`✅ shepherd.contextRestore 已更新：enabled=${merged.enabled} maxTokens=${merged.maxTokens}（新会话生效）`,
-		"info",
-	);
+	try {
+		const merged = setContextRestoreConfig(patch);
+		notify(
+			`✅ shepherd.contextRestore 已更新：enabled=${merged.enabled} maxTokens=${merged.maxTokens}（新会话生效）`,
+			"info",
+		);
+	} catch (e) {
+		notify(`❌ ${(e as Error).message}`, "warning");
+	}
 }
 
 /** trigger 子命令：压缩触发点（compaction.modelOverrides，无值 = 删 override 回默认） */

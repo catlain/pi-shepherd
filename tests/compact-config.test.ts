@@ -71,6 +71,7 @@ describe("tokens 子命令", () => {
 			"shepherd",
 			{ contextRestore: { enabled: true, maxTokens: 50000 } },
 			expect.anything(),
+			{ settingsPath: "/mock/settings.json" },
 		);
 		expect(notifies[0].msg).toContain("maxTokens=50000");
 	});
@@ -88,6 +89,7 @@ describe("tokens 子命令", () => {
 			"shepherd",
 			{ contextRestore: { enabled: false, maxTokens: 40000 } },
 			expect.anything(),
+			{ settingsPath: "/mock/settings.json" },
 		);
 		await handler("tokens on", makeCtx());
 		expect(notifies[1].msg).toContain("enabled=true");
@@ -101,6 +103,17 @@ describe("tokens 子命令", () => {
 	it("tokens 缺值提示用法", async () => {
 		await handler("tokens", makeCtx());
 		expect(notifies[0].msg).toContain("需要参数");
+	});
+
+	it("写盘失败 → warning 回执", async () => {
+		mocks.patchBackup.mockReturnValueOnce({
+			config: {},
+			errors: ["mock 写盘失败"],
+		});
+		await handler("tokens 50000", makeCtx());
+		expect(notifies[0].level).toBe("warning");
+		expect(notifies[0].msg).toContain("写盘失败");
+		expect(notifies[0].msg).toContain("mock 写盘失败");
 	});
 });
 
