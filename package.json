@@ -1,6 +1,6 @@
 {
 	"name": "pi-shepherd",
-	"version": "0.8.0",
+	"version": "0.8.1",
 	"description": "Rules engine with context guardrails (line-count, compaction reminders, skill restore) for pi-coding-agent",
 	"main": "index.ts",
 	"scripts": {
@@ -10,7 +10,7 @@
 		"prepublishOnly": "npm run typecheck"
 	},
 	"dependencies": {
-		"@pi-atelier/shared-utils": "^1.6.0",
+		"@pi-atelier/shared-utils": "^1.14.0",
 		"ignore": "^7.0.5"
 	},
 	"peerDependencies": {

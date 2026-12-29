@@ -21,7 +21,7 @@
 import type { ExtensionAPI } from "@earendil-works/pi-coding-agent";
 import {
 	getEffectiveConfig,
-	patchSettingsSection,
+	patchSettingsSectionWithBackup,
 } from "@pi-atelier/shared-utils";
 import {
 	applyTriggerSet,
@@ -42,7 +42,7 @@ export function setContextRestoreConfig(
 ): ContextRestoreConfig {
 	const current = readCurrentConfig();
 	const merged = { ...DEFAULT_CONTEXT_RESTORE, ...current, ...patch };
-	patchSettingsSection(
+	patchSettingsSectionWithBackup(
 		"shepherd",
 		{ contextRestore: merged },
 		{ contextRestore: DEFAULT_CONTEXT_RESTORE },

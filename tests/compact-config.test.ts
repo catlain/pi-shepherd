@@ -67,7 +67,7 @@ describe("无参查看", () => {
 describe("tokens 子命令", () => {
 	it("tokens 50000 写 maxTokens 并确认", async () => {
 		await handler("tokens 50000", makeCtx());
-		expect(mocks.patch).toHaveBeenCalledWith(
+		expect(mocks.patchBackup).toHaveBeenCalledWith(
 			"shepherd",
 			{ contextRestore: { enabled: true, maxTokens: 50000 } },
 			expect.anything(),
@@ -77,14 +77,14 @@ describe("tokens 子命令", () => {
 
 	it("tokens 区间外拒绝（500）", async () => {
 		await handler("tokens 500", makeCtx());
-		expect(mocks.patch).not.toHaveBeenCalled();
+		expect(mocks.patchBackup).not.toHaveBeenCalled();
 		expect(notifies[0].msg).toContain("无效");
 		expect(notifies[0].level).toBe("warning");
 	});
 
 	it("tokens off / on 写 enabled", async () => {
 		await handler("tokens off", makeCtx());
-		expect(mocks.patch).toHaveBeenCalledWith(
+		expect(mocks.patchBackup).toHaveBeenCalledWith(
 			"shepherd",
 			{ contextRestore: { enabled: false, maxTokens: 40000 } },
 			expect.anything(),
@@ -107,7 +107,7 @@ describe("tokens 子命令", () => {
 describe("旧语法迁移与未知参数", () => {
 	it("旧裸数字 → 迁移提示两段式", async () => {
 		await handler("50000", makeCtx());
-		expect(mocks.patch).not.toHaveBeenCalled();
+		expect(mocks.patchBackup).not.toHaveBeenCalled();
 		expect(notifies[0].msg).toContain("/compact-config tokens 50000");
 	});
 
