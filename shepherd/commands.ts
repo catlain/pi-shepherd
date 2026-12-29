@@ -51,7 +51,9 @@ export function setContextRestoreConfig(
 		{ settingsPath: SETTINGS_PATH },
 	);
 	if (errors.length > 0) {
-		throw new Error(`contextRestore 写盘失败：${errors.join("；")}`);
+		throw new Error(
+			`contextRestore 写盘失败：${errors.map((e) => e.description).join("；")}`,
+		);
 	}
 	return merged;
 }
@@ -136,7 +138,8 @@ function handleTokens(args: string[], notify: Notify): void {
 			"info",
 		);
 	} catch (e) {
-		notify(`❌ ${(e as Error).message}`, "warning");
+		const reason = e instanceof Error ? e.message : String(e);
+		notify(`❌ ${reason}`, "warning");
 	}
 }
 

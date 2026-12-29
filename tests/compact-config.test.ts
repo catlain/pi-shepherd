@@ -10,14 +10,12 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 const mocks = {
 	getEffectiveConfig: vi.fn(),
 	getSettingsValue: vi.fn(),
-	patch: vi.fn(),
 	patchBackup: vi.fn().mockReturnValue({ config: {}, errors: [] }),
 };
 vi.mock("@pi-atelier/shared-utils", () => ({
 	getEffectiveConfig: (...a: unknown[]) =>
 		mocks.getEffectiveConfig(...(a as [])),
 	getSettingsValue: (...a: unknown[]) => mocks.getSettingsValue(...(a as [])),
-	patchSettingsSection: (...a: unknown[]) => mocks.patch(...(a as [])),
 	patchSettingsSectionWithBackup: (...a: unknown[]) =>
 		mocks.patchBackup(...(a as [])),
 	SETTINGS_PATH: "/mock/settings.json",
@@ -108,12 +106,21 @@ describe("tokens 子命令", () => {
 	it("写盘失败 → warning 回执", async () => {
 		mocks.patchBackup.mockReturnValueOnce({
 			config: {},
-			errors: ["mock 写盘失败"],
+			errors: [
+				{
+					section: "shepherd",
+					key: "contextRestore",
+					expectedType: "object",
+					actualType: "string",
+					description: "mock 写盘失败",
+				},
+			],
 		});
 		await handler("tokens 50000", makeCtx());
 		expect(notifies[0].level).toBe("warning");
 		expect(notifies[0].msg).toContain("写盘失败");
 		expect(notifies[0].msg).toContain("mock 写盘失败");
+		expect(notifies[0].msg).not.toContain("[object Object]");
 	});
 });
 

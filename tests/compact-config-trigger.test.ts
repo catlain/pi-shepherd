@@ -10,14 +10,12 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 const mocks = {
 	getEffectiveConfig: vi.fn(),
 	getSettingsValue: vi.fn(),
-	patch: vi.fn(),
 	patchBackup: vi.fn().mockReturnValue({ config: {}, errors: [] }),
 };
 vi.mock("@pi-atelier/shared-utils", () => ({
 	getEffectiveConfig: (...a: unknown[]) =>
 		mocks.getEffectiveConfig(...(a as [])),
 	getSettingsValue: (...a: unknown[]) => mocks.getSettingsValue(...(a as [])),
-	patchSettingsSection: (...a: unknown[]) => mocks.patch(...(a as [])),
 	patchSettingsSectionWithBackup: (...a: unknown[]) =>
 		mocks.patchBackup(...(a as [])),
 	SETTINGS_PATH: "/mock/settings.json",

@@ -30,7 +30,6 @@ export const makeCtx = (withModel = true) => ({
 export interface SharedUtilsMocks {
 	getEffectiveConfig: Mock;
 	getSettingsValue: Mock;
-	patch: Mock;
 	patchBackup: Mock;
 }
 
@@ -44,7 +43,6 @@ export function resetEnv(
 	},
 ): void {
 	notifies.length = 0;
-	m.patch.mockClear();
 	m.patchBackup.mockClear().mockReturnValue({ config: {}, errors: [] });
 	m.getEffectiveConfig
 		.mockReset()
